@@ -1,0 +1,22 @@
+{
+	"nodes": [
+		{"id":"col-backlog","type":"group","label":"Backlog","x":0,"y":0,"width":420,"height":900},
+		{"id":"col-inprogress","type":"group","label":"In Progress","x":460,"y":0,"width":420,"height":900},
+		{"id":"col-done","type":"group","label":"Done","x":920,"y":0,"width":420,"height":900},
+
+		{"id":"card-p0","type":"file","file":"02-Phases/Phase-0.md","x":950,"y":40,"width":360,"height":120},
+		{"id":"card-adr1","type":"file","file":"01-Architecture/ADR-001-stack.md","x":950,"y":180,"width":360,"height":120},
+
+		{"id":"card-human-gate","type":"text","text":"**Human gate (Phase 0 → 1)**\nMeta app, business verification, phone number, tokens → `.env`\nSee [[Phase-0]] HUMAN TASKS","x":490,"y":40,"width":360,"height":160},
+
+		{"id":"card-p1","type":"text","text":"**Phase 1 — Webhooks + Archive**\nVerification handshake · signature check · raw-first ingest · wamid dedup · archive schema (tenant_id) · replay script","x":30,"y":40,"width":360,"height":160},
+		{"id":"card-p2","type":"text","text":"**Phase 2 — Q&A Bot**\nLangGraph agent · RAG over vault · 24h-window state machine · handoff_requested event","x":30,"y":220,"width":360,"height":140},
+		{"id":"card-p3","type":"text","text":"**Phase 3 — Calling**\nCalls webhook · call-permission flow · SDP/SIP handling","x":30,"y":380,"width":360,"height":120},
+		{"id":"card-p4","type":"text","text":"**Phase 4 — Monitoring**\nRecording pipeline at our media endpoint · consent capture · STT · retention","x":30,"y":520,"width":360,"height":140},
+		{"id":"card-p5","type":"text","text":"**Phase 5 — Scale**\nRedisQueue backend swap · per-tenant limits · prod deploy","x":30,"y":680,"width":360,"height":120}
+	],
+	"edges": [
+		{"id":"e-gate","fromNode":"card-p0","fromSide":"left","toNode":"card-human-gate","toSide":"right","label":"gates"},
+		{"id":"e-p1","fromNode":"card-human-gate","fromSide":"left","toNode":"card-p1","toSide":"right","label":"unblocks"}
+	]
+}
