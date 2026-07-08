@@ -1,0 +1,47 @@
+"""Integration test rig: real Postgres, isolated test database.
+
+Points DATABASE_URL at whatsapp_hub_test BEFORE any engine is created,
+resets the lazy engine/settings caches, creates the schema, and truncates
+every table between tests. Skips the whole package when Postgres is down.
+"""
+
+import os
+from collections.abc import Iterator
+
+import pytest
+from sqlalchemy.exc import OperationalError
+
+import core.db as core_db
+from core.config import get_settings
+from core.db import Base
+
+TEST_DATABASE_URL = os.environ.get(
+    "TEST_DATABASE_URL",
+    "postgresql+psycopg://whatsapp:whatsapp@localhost:5432/whatsapp_hub_test",
+)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _test_db() -> Iterator[None]:
+    os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+    get_settings.cache_clear()
+    core_db._engine = None
+    core_db._session_factory = None
+    try:
+        engine = core_db.get_engine()
+        with engine.connect():
+            pass
+    except OperationalError:
+        pytest.skip(f"Postgres unavailable at {TEST_DATABASE_URL}")
+    Base.metadata.create_all(engine)
+    yield
+    get_settings.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def _clean_tables(_test_db: None) -> Iterator[None]:
+    yield
+    engine = core_db.get_engine()
+    with engine.begin() as conn:
+        for table in reversed(Base.metadata.sorted_tables):
+            conn.execute(table.delete())
