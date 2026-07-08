@@ -16,6 +16,10 @@ DEFAULT_TENANT_ID = "default"
 
 
 class EventType(StrEnum):
+    # Raw webhook landed in the event store; payload = {"webhook_event_id": id}.
+    # The archive worker consumes this to normalize; it is the first stage of
+    # the pipeline, before per-message domain events fire.
+    WEBHOOK_RECEIVED = "webhook_received"
     MESSAGE_RECEIVED = "message_received"
     MESSAGE_SENT = "message_sent"
     HANDOFF_REQUESTED = "handoff_requested"

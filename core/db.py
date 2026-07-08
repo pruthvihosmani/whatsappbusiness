@@ -35,6 +35,22 @@ def get_session_factory() -> sessionmaker[Session]:
     return _session_factory
 
 
+def get_db() -> Iterator[Session]:
+    """FastAPI dependency: request-scoped session.
+
+    Deliberately does NOT commit on teardown — FastAPI runs yield-dependency
+    exit code after the response has gone out, which would break the
+    raw-first rule (200 OK must mean "durably stored"). Endpoints commit
+    explicitly at their durability point.
+    """
+    session = get_session_factory()()
+    try:
+        yield session
+    finally:
+        session.rollback()
+        session.close()
+
+
 @contextmanager
 def session_scope() -> Iterator[Session]:
     session = get_session_factory()()

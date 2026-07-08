@@ -58,6 +58,29 @@ class QueuedEvent:
     event: DomainEvent
 
 
+def publish(session: Session, event: DomainEvent) -> None:
+    """Transactional outbox: stage `event` inside the caller's transaction.
+
+    Use this when the event must be atomic with other writes (e.g. the
+    raw-first webhook insert) — the event becomes visible to workers only
+    when the caller's transaction commits, so a crash can never leave a
+    committed row without its processing job (or vice versa).
+    """
+    now = datetime.now(UTC)
+    session.add(
+        QueueRow(
+            tenant_id=event.tenant_id,
+            event_id=event.event_id,
+            event_type=event.event_type.value,
+            payload=event.model_dump(mode="json"),
+            status=STATUS_PENDING,
+            attempts=0,
+            available_at=now,
+            created_at=now,
+        )
+    )
+
+
 class QueueBackend(Protocol):
     def enqueue(self, event: DomainEvent) -> None: ...
 
@@ -82,20 +105,8 @@ class PollingQueue:
         self._max_attempts = max_attempts
 
     def enqueue(self, event: DomainEvent) -> None:
-        now = datetime.now(UTC)
         with self._session_factory.begin() as session:
-            session.add(
-                QueueRow(
-                    tenant_id=event.tenant_id,
-                    event_id=event.event_id,
-                    event_type=event.event_type.value,
-                    payload=event.model_dump(mode="json"),
-                    status=STATUS_PENDING,
-                    attempts=0,
-                    available_at=now,
-                    created_at=now,
-                )
-            )
+            publish(session, event)
 
     def dequeue(self, batch_size: int = 1) -> list[QueuedEvent]:
         now = datetime.now(UTC)
