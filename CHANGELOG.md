@@ -1,5 +1,35 @@
 # Changelog
 
+## 2026-07-08 — Session 1: Webhook ingestion + chat archive (Phase 1)
+
+**What:** Full ingest pipeline. `app/webhooks/` (GET verify handshake;
+POST with X-Hub-Signature-256 HMAC check — fail closed, 403 stores
+nothing; raw payload + `webhook_received` job committed in ONE tx via new
+`app.events.publish` transactional outbox, then 200). Alembic wired
+(`0001`: `webhook_events`, `contacts`, `conversations`, `messages` unique
+`wamid`, `message_statuses`, `event_queue` — all with indexed
+`tenant_id`). `app/archive/processor.py` idempotent normalizer
+(named-constraint upserts, rank-gated delivery status, emits
+`message_received`; `emit_events=False` for replay).
+`python -m app.worker [--once]` queue drain with lease-based retry.
+`scripts/replay_events.py --yes` wipes + rebuilds the archive from raw
+events (proven by test). `scripts/demo_phase1.sh` end-to-end demo.
+New `EventType.WEBHOOK_RECEIVED`; `core.db.get_db` FastAPI dependency
+(no commit on teardown — endpoints commit at the durability point).
+
+**Why:** Archive is the product's memory; raw-first + replay is the
+event-store invariant every later phase builds on (bot window state,
+billing analytics, integrations).
+
+**Gate result:** `ruff check .` clean · `mypy .` strict clean (42 files) ·
+`pytest` 26 unit + 17 integration green (local Homebrew Postgres 16 —
+Docker absent on this machine; `whatsapp_hub[_test]` DBs created) ·
+coverage 82%. ADR-002 + Phase-1 note/canvas + API note + Mermaid flow in
+vault. RAG reindex still pending `OPENAI_API_KEY`.
+
+**Human gate to live traffic:** unchanged Phase-0 list (Meta app,
+verification, number, token, verify token, ngrok + subscribe).
+
 ## 2026-07-07 — Session 0: Project bootstrap (Phase 0)
 
 **What:** Full skeleton. `pyproject.toml` (ruff/mypy-strict/pytest),

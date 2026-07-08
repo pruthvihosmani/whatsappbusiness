@@ -9,7 +9,7 @@
 
 		{"id":"card-human-gate","type":"text","text":"**Human gate (Phase 0 → 1)**\nMeta app, business verification, phone number, tokens → `.env`\nSee [[Phase-0]] HUMAN TASKS","x":490,"y":40,"width":360,"height":160},
 
-		{"id":"card-p1","type":"text","text":"**Phase 1 — Webhooks + Archive**\nVerification handshake · signature check · raw-first ingest · wamid dedup · archive schema (tenant_id) · replay script","x":30,"y":40,"width":360,"height":160},
+		{"id":"card-p1","type":"file","file":"02-Phases/Phase-1.md","x":950,"y":320,"width":360,"height":120},
 		{"id":"card-p2","type":"text","text":"**Phase 2 — Q&A Bot**\nLangGraph agent · RAG over vault · 24h-window state machine · handoff_requested event","x":30,"y":220,"width":360,"height":140},
 		{"id":"card-p3","type":"text","text":"**Phase 3 — Calling**\nCalls webhook · call-permission flow · SDP/SIP handling","x":30,"y":380,"width":360,"height":120},
 		{"id":"card-p4","type":"text","text":"**Phase 4 — Monitoring**\nRecording pipeline at our media endpoint · consent capture · STT · retention","x":30,"y":520,"width":360,"height":140},
@@ -17,6 +17,7 @@
 	],
 	"edges": [
 		{"id":"e-gate","fromNode":"card-p0","fromSide":"left","toNode":"card-human-gate","toSide":"right","label":"gates"},
-		{"id":"e-p1","fromNode":"card-human-gate","fromSide":"left","toNode":"card-p1","toSide":"right","label":"unblocks"}
+		{"id":"e-p1","fromNode":"card-human-gate","fromSide":"right","toNode":"card-p1","toSide":"left","label":"unblocks live traffic"},
+		{"id":"e-p2","fromNode":"card-p1","fromSide":"left","toNode":"card-p2","toSide":"right","label":"feeds"}
 	]
 }

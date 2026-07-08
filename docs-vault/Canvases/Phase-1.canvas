@@ -1,0 +1,22 @@
+{
+	"nodes": [
+		{"id":"col-backlog","type":"group","label":"Backlog","x":0,"y":0,"width":420,"height":760},
+		{"id":"col-inprogress","type":"group","label":"In Progress","x":460,"y":0,"width":420,"height":760},
+		{"id":"col-done","type":"group","label":"Done","x":920,"y":0,"width":420,"height":760},
+
+		{"id":"card-note","type":"file","file":"02-Phases/Phase-1.md","x":950,"y":40,"width":360,"height":100},
+		{"id":"card-adr2","type":"file","file":"01-Architecture/ADR-002-raw-first-archive.md","x":950,"y":160,"width":360,"height":100},
+		{"id":"card-schema","type":"text","text":"**Schema + migration 0001**\nwebhook_events · contacts · conversations · messages (unique wamid) · message_statuses · event_queue — all with tenant_id","x":950,"y":280,"width":360,"height":130},
+		{"id":"card-endpoints","type":"text","text":"**Webhook endpoints**\nGET handshake · POST signature-gated raw-first ingest · transactional outbox","x":950,"y":430,"width":360,"height":110},
+		{"id":"card-worker","type":"text","text":"**Normalizer + worker + replay**\nidempotent processor · rank-gated statuses · `--once` drain · replay_events --yes","x":950,"y":560,"width":360,"height":110},
+		{"id":"card-tests","type":"text","text":"**Tests + gates**\n26 unit + 17 integration green · ruff/mypy strict clean · coverage 82%","x":950,"y":690,"width":360,"height":60},
+
+		{"id":"card-human","type":"text","text":"**Waiting on human (Meta side)**\napp + verification + number + tokens → `.env`, then ngrok + webhook subscribe. See [[Phase-1]] HUMAN TASKS","x":490,"y":40,"width":360,"height":150},
+
+		{"id":"card-p2-prep","type":"text","text":"**Handed to Phase 2**\n`last_customer_message_at` window anchor · `message_received` events on the queue · archive query API","x":30,"y":40,"width":360,"height":130}
+	],
+	"edges": [
+		{"id":"e-adr","fromNode":"card-adr2","fromSide":"left","toNode":"card-note","toSide":"left","label":"decided in"},
+		{"id":"e-human","fromNode":"card-human","fromSide":"right","toNode":"card-endpoints","toSide":"left","label":"unblocks live traffic"}
+	]
+}
