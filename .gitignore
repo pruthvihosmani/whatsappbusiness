@@ -26,3 +26,6 @@ docs-vault/.obsidian/workspace*.json
 
 # Local Claude Code settings
 .claude/settings.local.json
+
+# downloaded WhatsApp media (LocalStorage root)
+media/

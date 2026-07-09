@@ -36,6 +36,18 @@ EVENT_RECEIVED = "received"
 EVENT_PROCESSED = "processed"
 EVENT_FAILED = "failed"
 
+# media asset states
+MEDIA_PENDING = "pending"
+MEDIA_STORED = "stored"
+MEDIA_FAILED = "failed"
+
+# conversation bot-participation states (Phase 2 uses needs_human)
+CONVERSATION_ACTIVE = "active"
+CONVERSATION_NEEDS_HUMAN = "needs_human"
+
+# message types that carry a downloadable media id
+MEDIA_TYPES = frozenset({"image", "audio", "video", "document", "sticker"})
+
 # message direction
 DIRECTION_INBOUND = "inbound"
 DIRECTION_OUTBOUND = "outbound"
@@ -64,6 +76,9 @@ class WebhookEvent(Base):
     status: Mapped[str] = mapped_column(
         String(16), nullable=False, index=True, default=EVENT_RECEIVED
     )
+    # Always True for stored rows today (invalid signatures are rejected with
+    # 403 and never stored); kept explicit per spec so forensics can prove it.
+    signature_ok: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     error: Mapped[str | None] = mapped_column(String(1024), nullable=True)
     correlation_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     received_at: Mapped[datetime] = mapped_column(
@@ -94,8 +109,9 @@ class Conversation(Base):
     """One thread per (tenant, contact, business phone number).
 
     This is OUR archive thread, not Meta's 24h billing "conversation".
-    `last_customer_message_at` is the anchor the Phase-2 window state
-    machine reads to decide free-form vs template-only sending.
+    `window_expires_at` = last inbound customer message + 24h; the window
+    state machine (app/archive/window.py) reads it to decide free-form vs
+    template-only sending.
     """
 
     __tablename__ = "conversations"
@@ -113,9 +129,11 @@ class Conversation(Base):
         BigInteger, ForeignKey("contacts.id", ondelete="CASCADE"), nullable=False, index=True
     )
     phone_number_id: Mapped[str] = mapped_column(String(32), nullable=False)
-    last_customer_message_at: Mapped[datetime | None] = mapped_column(
+    window_expires_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # Phase 2: bot participation flag (active | needs_human); archive-only in Phase 1.
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="active")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow
     )
@@ -196,3 +214,57 @@ class MessageStatus(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow
     )
+
+
+class MediaAsset(Base):
+    """One downloadable attachment per media message.
+
+    Meta media URLs expire within minutes, so the processor downloads
+    eagerly (never lazily) and records the outcome here. Replay recreates
+    these rows but never re-downloads — the original URL is long dead; the
+    file on disk (keyed by media_id) survives independently.
+    """
+
+    __tablename__ = "media_assets"
+    __table_args__ = (UniqueConstraint("wamid", name="uq_media_assets_wamid"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(
+        String(64), nullable=False, index=True, default=DEFAULT_TENANT_ID
+    )
+    wamid: Mapped[str] = mapped_column(String(255), nullable=False)
+    media_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    mime_type: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    file_size: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    storage_path: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default=MEDIA_PENDING)
+    error: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    webhook_event_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("webhook_events.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
+
+
+class RetentionRun(Base):
+    """Audit row per retention purge run (compliance evidence)."""
+
+    __tablename__ = "retention_runs"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(
+        String(64), nullable=False, index=True, default=DEFAULT_TENANT_ID
+    )
+    ran_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    cutoff: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    messages_purged: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    statuses_purged: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    media_purged: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    raw_events_purged: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)

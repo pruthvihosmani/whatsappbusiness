@@ -22,6 +22,7 @@ class EventType(StrEnum):
     WEBHOOK_RECEIVED = "webhook_received"
     MESSAGE_RECEIVED = "message_received"
     MESSAGE_SENT = "message_sent"
+    STATUS_CHANGED = "status_changed"
     HANDOFF_REQUESTED = "handoff_requested"
     CALL_STARTED = "call_started"
     CALL_COMPLETED = "call_completed"

@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     meta_phone_number_id: str = ""
     meta_waba_id: str = ""
     webhook_verify_token: str = ""
+    graph_api_version: str = "v23.0"
+    graph_api_base_url: str = "https://graph.facebook.com"
 
     # Datastore
     database_url: str = "postgresql+psycopg://whatsapp:whatsapp@localhost:5432/whatsapp_hub"
@@ -32,6 +34,9 @@ class Settings(BaseSettings):
     # Observability
     sentry_dsn: str = ""
     environment: str = "development"
+
+    # Media storage (LocalStorage root; S3-compatible backend is a later swap)
+    media_dir: str = "./media"
 
     # Retention (compliance-sensitive; see ADR-001)
     retention_days: int = 365
