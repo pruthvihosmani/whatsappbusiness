@@ -1,42 +1,62 @@
 """Normalize raw webhook events into the archive.
 
 `process_webhook_event` is the ONLY writer of the normalized tables and is
-strictly idempotent: contacts/conversations upsert, messages and statuses
-insert ON CONFLICT DO NOTHING. Running it twice over the same raw event is
-a no-op — this is what makes at-least-once webhook delivery and full
-replay (scripts/replay_events.py) safe.
+strictly idempotent: contacts/conversations upsert, messages / statuses /
+media assets insert ON CONFLICT DO NOTHING. Running it twice over the same
+raw event is a no-op — this is what makes at-least-once webhook delivery
+and full replay (scripts/replay_events.py) safe.
 
 The caller owns the transaction: the worker commits per event, replay may
-batch. `emit_events=False` is used during replay so rebuilding the archive
-never re-triggers downstream side effects (bot replies, integrations).
+batch. Replay flags: `emit_events=False` (rebuilds must never re-trigger
+bot replies or integrations) and `download_media=False` (Meta media URLs
+are long expired; the files on disk, keyed by media_id, survive replay).
+
+Media is downloaded HERE, eagerly — the lookaside URLs expire in minutes,
+so lazy download is not an option. A media failure never fails the event:
+the message row still lands; the asset row records the error.
 """
 
 import logging
+import mimetypes
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import case, update
+from sqlalchemy import case, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from app.archive.models import (
     DIRECTION_INBOUND,
     EVENT_PROCESSED,
+    MEDIA_FAILED,
+    MEDIA_PENDING,
+    MEDIA_STORED,
+    MEDIA_TYPES,
     STATUS_RANK,
-    Contact,
     Conversation,
+    MediaAsset,
     Message,
     MessageStatus,
     WebhookEvent,
     utcnow,
 )
+from app.archive.repo import upsert_contact, upsert_conversation
+from app.archive.storage import LocalStorage, Storage
+from app.archive.window import compute_expiry
 from app.events import DomainEvent, EventType, publish
+from app.meta_client import MetaClient
+from core.config import get_settings
 
 logger = logging.getLogger(__name__)
 
 # change.field values we normalize; everything else stays raw-only.
 FIELD_MESSAGES = "messages"
+
+_EXTENSION_OVERRIDES = {
+    "audio/ogg": ".ogg",  # WhatsApp voice notes; mimetypes guesses .oga
+    "image/webp": ".webp",
+}
 
 
 @dataclass
@@ -47,6 +67,8 @@ class ProcessResult:
     statuses_recorded: int = 0
     statuses_duplicate: int = 0
     contacts_upserted: int = 0
+    media_stored: int = 0
+    media_failed: int = 0
     skipped_fields: list[str] = field(default_factory=list)
 
     def merge(self, other: "ProcessResult") -> None:
@@ -55,6 +77,8 @@ class ProcessResult:
         self.statuses_recorded += other.statuses_recorded
         self.statuses_duplicate += other.statuses_duplicate
         self.contacts_upserted += other.contacts_upserted
+        self.media_stored += other.media_stored
+        self.media_failed += other.media_failed
         self.skipped_fields.extend(other.skipped_fields)
 
 
@@ -90,78 +114,104 @@ def extract_body(message: dict[str, Any]) -> str | None:
     return None
 
 
-def _upsert_contact(
-    session: Session, tenant_id: str, wa_id: str, profile_name: str | None
-) -> int:
-    now = utcnow()
-    stmt = pg_insert(Contact).values(
-        tenant_id=tenant_id,
-        wa_id=wa_id,
-        profile_name=profile_name,
-        created_at=now,
-        updated_at=now,
-    )
-    set_: dict[str, Any] = {"updated_at": now}
-    if profile_name is not None:
-        set_["profile_name"] = stmt.excluded.profile_name  # freshest non-null name wins
-    upsert = stmt.on_conflict_do_update(
-        constraint="uq_contacts_tenant_wa_id", set_=set_
-    ).returning(Contact.id)
-    return session.execute(upsert).scalar_one()
-
-
-def _upsert_conversation(
-    session: Session, tenant_id: str, contact_id: int, phone_number_id: str
-) -> int:
-    now = utcnow()
-    stmt = (
-        pg_insert(Conversation)
-        .values(
-            tenant_id=tenant_id,
-            contact_id=contact_id,
-            phone_number_id=phone_number_id,
-            created_at=now,
-            updated_at=now,
-        )
-        .on_conflict_do_update(
-            constraint="uq_conversations_thread",
-            set_={"updated_at": now},
-        )
-        .returning(Conversation.id)
-    )
-    return session.execute(stmt).scalar_one()
+def _extension_for(mime_type: str | None) -> str:
+    if not mime_type:
+        return ""
+    bare = mime_type.split(";")[0].strip()
+    return _EXTENSION_OVERRIDES.get(bare) or mimetypes.guess_extension(bare) or ""
 
 
 def _delivery_rank_expr() -> Any:
     return case(STATUS_RANK, value=Message.delivery_status, else_=0)
 
 
-def _process_messages(
-    session: Session,
-    event_row: WebhookEvent,
-    value: dict[str, Any],
-    emit_events: bool,
-) -> ProcessResult:
-    result = ProcessResult()
-    tenant_id = event_row.tenant_id
-    phone_number_id = str(value.get("metadata", {}).get("phone_number_id", ""))
-    profile_names: dict[str, str | None] = {}
-    for contact in value.get("contacts", []):
-        wa_id = contact.get("wa_id")
-        if wa_id:
-            name = contact.get("profile", {}).get("name")
-            profile_names[str(wa_id)] = str(name) if name is not None else None
+class Normalizer:
+    """One normalization pass; carries the injectable media dependencies."""
 
-    for message in value.get("messages", []):
+    def __init__(
+        self,
+        emit_events: bool = True,
+        download_media: bool = True,
+        media_client: MetaClient | None = None,
+        storage: Storage | None = None,
+    ) -> None:
+        self._emit_events = emit_events
+        self._download_media = download_media
+        self._media_client = media_client
+        self._storage = storage
+
+    # media client + storage are lazy: text-only traffic never needs them
+    def _client(self) -> MetaClient:
+        if self._media_client is None:
+            self._media_client = MetaClient()
+        return self._media_client
+
+    def _store(self) -> Storage:
+        if self._storage is None:
+            self._storage = LocalStorage()
+        return self._storage
+
+    def process(self, session: Session, webhook_event_id: int) -> ProcessResult:
+        event_row = session.get(WebhookEvent, webhook_event_id)
+        if event_row is None:
+            raise ValueError(f"webhook_event {webhook_event_id} not found")
+
+        result = ProcessResult(webhook_event_id=webhook_event_id)
+        for entry in event_row.payload.get("entry", []):
+            for change in entry.get("changes", []):
+                if change.get("field") == FIELD_MESSAGES:
+                    value = change.get("value", {})
+                    self._process_value(session, event_row, value, result)
+                else:
+                    result.skipped_fields.append(str(change.get("field")))
+
+        event_row.status = EVENT_PROCESSED
+        event_row.processed_at = utcnow()
+        event_row.error = None
+        return result
+
+    def _process_value(
+        self,
+        session: Session,
+        event_row: WebhookEvent,
+        value: dict[str, Any],
+        result: ProcessResult,
+    ) -> None:
+        tenant_id = event_row.tenant_id
+        phone_number_id = str(value.get("metadata", {}).get("phone_number_id", ""))
+        profile_names: dict[str, str | None] = {}
+        for contact in value.get("contacts", []):
+            wa_id = contact.get("wa_id")
+            if wa_id:
+                name = contact.get("profile", {}).get("name")
+                profile_names[str(wa_id)] = str(name) if name is not None else None
+
+        for message in value.get("messages", []):
+            self._process_message(
+                session, event_row, message, tenant_id, phone_number_id, profile_names, result
+            )
+        for status in value.get("statuses", []):
+            self._process_status(session, event_row, status, tenant_id, result)
+
+    def _process_message(
+        self,
+        session: Session,
+        event_row: WebhookEvent,
+        message: dict[str, Any],
+        tenant_id: str,
+        phone_number_id: str,
+        profile_names: dict[str, str | None],
+        result: ProcessResult,
+    ) -> None:
         wamid = message.get("id")
         sender = message.get("from")
         if not wamid or not sender:
             logger.warning("message without id/from in event %s; skipped", event_row.id)
-            continue
+            return
         sender = str(sender)
-        contact_id = _upsert_contact(session, tenant_id, sender, profile_names.get(sender))
+        contact_id = upsert_contact(session, tenant_id, sender, profile_names.get(sender))
         result.contacts_upserted += 1
-        conversation_id = _upsert_conversation(session, tenant_id, contact_id, phone_number_id)
+        conversation_id = upsert_conversation(session, tenant_id, contact_id, phone_number_id)
         ts = _parse_ts(message.get("timestamp", 0))
 
         inserted = session.execute(
@@ -185,27 +235,13 @@ def _process_messages(
 
         if inserted is None:
             result.messages_duplicate += 1
-            continue
+            return
         result.messages_created += 1
 
-        # inbound customer message (re)opens the 24h service window anchor
-        session.execute(
-            update(Conversation)
-            .where(Conversation.id == conversation_id)
-            .values(
-                last_customer_message_at=case(
-                    (
-                        Conversation.last_customer_message_at.is_(None),
-                        ts,
-                    ),
-                    (Conversation.last_customer_message_at < ts, ts),
-                    else_=Conversation.last_customer_message_at,
-                ),
-                updated_at=utcnow(),
-            )
-        )
+        self._advance_window(session, conversation_id, ts)
+        self._ensure_media_asset(session, event_row, message, str(wamid), tenant_id, result)
 
-        if emit_events:
+        if self._emit_events:
             publish(
                 session,
                 DomainEvent(
@@ -224,12 +260,114 @@ def _process_messages(
                 ),
             )
 
-    for status in value.get("statuses", []):
+    def _advance_window(self, session: Session, conversation_id: int, ts: datetime) -> None:
+        """Inbound customer message (re)opens the 24h service window."""
+        expiry = compute_expiry(ts)
+        previous = session.scalar(
+            select(Conversation.window_expires_at).where(Conversation.id == conversation_id)
+        )
+        session.execute(
+            update(Conversation)
+            .where(Conversation.id == conversation_id)
+            .values(
+                window_expires_at=case(
+                    (Conversation.window_expires_at.is_(None), expiry),
+                    (Conversation.window_expires_at < expiry, expiry),
+                    else_=Conversation.window_expires_at,
+                ),
+                updated_at=utcnow(),
+            )
+        )
+        window_was_closed = previous is None or previous <= ts
+        if self._emit_events and window_was_closed:
+            publish(
+                session,
+                DomainEvent(
+                    event_type=EventType.WINDOW_OPENED,
+                    payload={
+                        "conversation_id": conversation_id,
+                        "window_expires_at": expiry.isoformat(),
+                    },
+                ),
+            )
+
+    def _ensure_media_asset(
+        self,
+        session: Session,
+        event_row: WebhookEvent,
+        message: dict[str, Any],
+        wamid: str,
+        tenant_id: str,
+        result: ProcessResult,
+    ) -> None:
+        mtype = str(message.get("type", ""))
+        if mtype not in MEDIA_TYPES:
+            return
+        data = message.get(mtype)
+        if not isinstance(data, dict) or not data.get("id"):
+            return
+        media_id = str(data["id"])
+        mime_type = data.get("mime_type")
+
+        asset_id = session.execute(
+            pg_insert(MediaAsset)
+            .values(
+                tenant_id=tenant_id,
+                wamid=wamid,
+                media_id=media_id,
+                mime_type=mime_type,
+                sha256=data.get("sha256"),
+                status=MEDIA_PENDING,
+                webhook_event_id=event_row.id,
+                created_at=utcnow(),
+                updated_at=utcnow(),
+            )
+            .on_conflict_do_nothing(constraint="uq_media_assets_wamid")
+            .returning(MediaAsset.id)
+        ).scalar_one_or_none()
+        if asset_id is None or not self._download_media:
+            return
+
+        asset = session.get(MediaAsset, asset_id)
+        assert asset is not None  # inserted two statements ago
+        if not get_settings().meta_access_token:
+            asset.status = MEDIA_FAILED
+            asset.error = "META_ACCESS_TOKEN unset; download skipped"
+            result.media_failed += 1
+            return
+        try:
+            info = self._client().get_media(media_id)
+            blob = self._client().download_media(info)
+            key = f"{tenant_id}/{media_id}{_extension_for(info.mime_type or mime_type)}"
+            self._store().save(key, blob)
+            # storage_path holds the backend-agnostic KEY (S3 object key
+            # semantics), not a filesystem path — retention deletes by key.
+            asset.storage_path = key
+            asset.mime_type = info.mime_type or mime_type
+            asset.sha256 = info.sha256 or asset.sha256
+            asset.file_size = info.file_size if info.file_size is not None else len(blob)
+            asset.status = MEDIA_STORED
+            asset.error = None
+            result.media_stored += 1
+        except Exception as exc:  # media failure must never fail the event
+            logger.warning("media download failed for %s: %s", media_id, exc)
+            asset.status = MEDIA_FAILED
+            asset.error = str(exc)[:1024]
+            result.media_failed += 1
+
+    def _process_status(
+        self,
+        session: Session,
+        event_row: WebhookEvent,
+        status: dict[str, Any],
+        tenant_id: str,
+        result: ProcessResult,
+    ) -> None:
         wamid = status.get("id")
         status_name = status.get("status")
         if not wamid or not status_name:
             logger.warning("status without id/status in event %s; skipped", event_row.id)
-            continue
+            return
         status_name = str(status_name)
         ts = _parse_ts(status.get("timestamp", 0))
         detail = {
@@ -256,7 +394,7 @@ def _process_messages(
 
         if inserted is None:
             result.statuses_duplicate += 1
-            continue
+            return
         result.statuses_recorded += 1
 
         # rank-gated: never regress read → delivered when webhooks arrive
@@ -265,34 +403,40 @@ def _process_messages(
         if new_rank:
             session.execute(
                 update(Message)
-                .where(
-                    Message.wamid == str(wamid),
-                    _delivery_rank_expr() < new_rank,
-                )
+                .where(Message.wamid == str(wamid), _delivery_rank_expr() < new_rank)
                 .values(delivery_status=status_name)
             )
-
-    return result
+        if self._emit_events:
+            publish(
+                session,
+                DomainEvent(
+                    event_type=EventType.STATUS_CHANGED,
+                    tenant_id=tenant_id,
+                    correlation_id=event_row.correlation_id,
+                    payload={
+                        "wamid": str(wamid),
+                        "status": status_name,
+                        "recipient_id": status.get("recipient_id"),
+                        "timestamp": ts.isoformat(),
+                        "is_error": status_name == "failed",
+                    },
+                ),
+            )
 
 
 def process_webhook_event(
-    session: Session, webhook_event_id: int, emit_events: bool = True
+    session: Session,
+    webhook_event_id: int,
+    emit_events: bool = True,
+    download_media: bool = True,
+    media_client: MetaClient | None = None,
+    storage: Storage | None = None,
 ) -> ProcessResult:
     """Normalize one raw event. Idempotent; caller owns the transaction."""
-    event_row = session.get(WebhookEvent, webhook_event_id)
-    if event_row is None:
-        raise ValueError(f"webhook_event {webhook_event_id} not found")
-
-    result = ProcessResult(webhook_event_id=webhook_event_id)
-    for entry in event_row.payload.get("entry", []):
-        for change in entry.get("changes", []):
-            if change.get("field") == FIELD_MESSAGES:
-                value = change.get("value", {})
-                result.merge(_process_messages(session, event_row, value, emit_events))
-            else:
-                result.skipped_fields.append(str(change.get("field")))
-
-    event_row.status = EVENT_PROCESSED
-    event_row.processed_at = utcnow()
-    event_row.error = None
-    return result
+    normalizer = Normalizer(
+        emit_events=emit_events,
+        download_media=download_media,
+        media_client=media_client,
+        storage=storage,
+    )
+    return normalizer.process(session, webhook_event_id)

@@ -8,7 +8,9 @@ cd "$(dirname "$0")/.."
 
 export WEBHOOK_VERIFY_TOKEN=demo-verify-token
 export META_APP_SECRET=demo-app-secret
-BASE=http://127.0.0.1:8000/api/v1/webhooks/whatsapp
+HOST=http://127.0.0.1:8000
+BASE=$HOST/webhooks/meta   # Meta callback (infra-facing, unversioned)
+API=$HOST/api/v1           # our public API
 
 echo "--- 0. migrate"
 .venv/bin/alembic upgrade head
@@ -50,7 +52,14 @@ psql -X -U whatsapp -d whatsapp_hub \
   -c "select wamid, direction, message_type, body from messages;" \
   -c "select count(*) as raw_events from webhook_events;"
 
-echo "--- 7. wipe + replay from the event store"
+echo "--- 7. archive read API: conversations (24h window state) + full-text search"
+curl -sf "$API/conversations" | python -m json.tool
+curl -sf "$API/search?q=demo" | python -m json.tool
+
+echo "--- 8. retention dry-run (RETENTION_DAYS=365 → nothing to purge)"
+.venv/bin/python -m scripts.run_retention --dry-run
+
+echo "--- 9. wipe + replay from the event store"
 .venv/bin/python -m scripts.replay_events --yes
 psql -X -U whatsapp -d whatsapp_hub -c "select count(*) as messages_after_replay from messages;"
 
