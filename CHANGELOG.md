@@ -1,5 +1,41 @@
 # Changelog
 
+## 2026-07-09 — Session 2: Phase-1 spec alignment (window, media, retention, read API, MetaClient)
+
+**What:** Closed the spec gaps on top of the Phase-1 pipeline (migration
+`0002`). 24h-window state machine (`app/archive/window.py`;
+`conversations.window_expires_at` replaces `last_customer_message_at`,
+backfilled +24h; emits `window_opened`, statuses emit `status_changed`).
+Eager media archival in the normalizer (`media_assets` table, Storage
+protocol with `LocalStorage` under `MEDIA_DIR`, key
+`{tenant}/{media_id}{ext}`; failures never fail the event). Retention
+purge (`run_retention` + cron CLI `scripts/run_retention.py --dry-run`)
+deletes messages/statuses/media **and raw events** past `RETENTION_DAYS`,
+writing `retention_runs` audit rows — ADR-003. Replay updated: preserves
+media outcomes (external state), passes `download_media=False`. Archive
+read API under `/api/v1`: conversations (live window state), messages,
+Postgres FTS `/search` (GIN expression index). Typed `MetaClient` (Graph
+v23.0): `send_text` fails closed outside the window, `send_template`
+always legal, sends archived as outbound + `message_sent`. Meta callback
+renamed to `/webhooks/meta` (infra-facing, unversioned; `/api/v1` is for
+OUR API); `webhook_events.signature_ok` recorded. Tests rebuilt on
+recorded JSON fixtures + `tests/payloads.py` builders; integration
+conftest now `drop_all`+`create_all` so the test schema tracks models.
+
+**Why:** The window rule is the compliance core every send must pass;
+media URLs die in minutes so ingest-time download is the only archival
+option; a retention policy that spared raw events would be fiction
+(replay would resurrect everything).
+
+**Gate result:** `ruff check .` clean · `mypy .` strict clean (47 files) ·
+`pytest` 32 unit + 35 integration green · coverage 85% ·
+`scripts/demo_phase1.sh` end-to-end pass (handshake → signed ingest →
+dedup → worker → archive API + FTS → retention dry-run → replay).
+
+**Human gate:** unchanged (Meta app, verification, number, tokens, ngrok
+subscribe — callback now `/webhooks/meta`); RAG reindex still pending
+`OPENAI_API_KEY`.
+
 ## 2026-07-08 — Session 1: Webhook ingestion + chat archive (Phase 1)
 
 **What:** Full ingest pipeline. `app/webhooks/` (GET verify handshake;

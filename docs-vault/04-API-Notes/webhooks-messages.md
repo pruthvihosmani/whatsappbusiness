@@ -4,8 +4,11 @@ Our endpoints (Phase 1, `app/webhooks/router.py`):
 
 | Verb | Path | Purpose |
 |------|------|---------|
-| GET  | `/api/v1/webhooks/whatsapp` | Subscription handshake: echo `hub.challenge` iff `hub.mode=subscribe` and `hub.verify_token` matches `WEBHOOK_VERIFY_TOKEN` |
-| POST | `/api/v1/webhooks/whatsapp` | Signed event delivery: raw-first persist + async processing |
+| GET  | `/webhooks/meta` | Subscription handshake: echo `hub.challenge` iff `hub.mode=subscribe` and `hub.verify_token` matches `WEBHOOK_VERIFY_TOKEN` |
+| POST | `/webhooks/meta` | Signed event delivery: raw-first persist + async processing |
+
+(Unversioned by design: Meta callbacks are infra-facing like `/healthz`;
+the `/api/v1` invariant applies to our public API — see [[ADR-002-raw-first-archive]].)
 
 ## Signature
 Header `X-Hub-Signature-256: sha256=<hexdigest>` = HMAC-SHA256 of the **raw
@@ -45,8 +48,9 @@ Notes verified against the research report ([[WhatsApp-Research-Report]]):
   the raw store but not normalized yet.
 - Delivery is at-least-once; Meta retries on non-200 with backoff and can
   disable the subscription if we keep failing — hence raw-first + async.
-- Media messages carry a media `id` (no bytes); downloading via
-  `GET /<MEDIA_ID>` is a Phase 3+ concern (`meta_client`).
+- Media messages carry a media `id` (no bytes); the normalizer downloads
+  **eagerly** — the lookaside URL dies within minutes and replay can never
+  re-fetch. See [[messages-send-media]] and [[ADR-003-data-lifecycle]].
 
 Links: [[ADR-002-raw-first-archive]] · [[Phase-1]] · [[webhook-flow]]
 

@@ -12,9 +12,10 @@ Four capabilities on Meta's WhatsApp **Cloud API** (On-Premises is deprecated):
 
 ## Navigation
 - Reference: [[WhatsApp-Research-Report]]
-- Architecture: [[ADR-001-stack]] · [[ADR-002-raw-first-archive]] · [[system-overview]] · [[webhook-flow]]
-- API notes: [[webhooks-messages]]
-- Phases: [[Phase-0]] · [[Phase-1]] (current — code done, Meta creds pending)
+- Architecture: [[ADR-001-stack]] · [[ADR-002-raw-first-archive]] · [[ADR-003-data-lifecycle]] ·
+  [[system-overview]] · [[webhook-flow]] · [[window-state-machine]]
+- API notes: [[webhooks-messages]] · [[messages-send-media]]
+- Phases: [[Phase-0]] · [[Phase-1]] (current — code + spec alignment done, Meta creds pending)
 - Boards: `Canvases/Roadmap.canvas` · `Canvases/Phase-1.canvas`
 
 ## Standing rules (see CLAUDE.md for full list)

@@ -10,7 +10,9 @@ response on business logic. The engineering invariants (see
 rebuildable from an append-only event store at any time.
 
 ## Decision
-1. **Raw-first ingestion.** `POST /api/v1/webhooks/whatsapp` validates
+1. **Raw-first ingestion.** `POST /webhooks/meta` (Meta callback URLs are
+   infra-facing like `/healthz`, so unversioned — the `/api/v1` invariant
+   covers OUR public API, not Meta's callback) validates
    `X-Hub-Signature-256` (HMAC-SHA256, fail closed — missing header, bad
    digest, or unset secret ⇒ 403, nothing stored), then commits the raw
    JSON to `webhook_events` **before** returning 200. No normalization in
@@ -37,8 +39,10 @@ rebuildable from an append-only event store at any time.
 ## Consequences
 - At-least-once delivery and full archive rebuilds are both safe by
   construction; the archive is provably disposable (tested end-to-end).
-- The event store grows monotonically (duplicates included) — retention
-  pruning is a Phase-2+ job; `messages.webhook_event_id` uses
+- ~~The event store grows monotonically — retention pruning is a
+  Phase-2+ job~~ **superseded by [[ADR-003-data-lifecycle]]**: retention
+  purges the raw store too (a policy sparing raw rows would be fiction —
+  replay would resurrect everything); `messages.webhook_event_id` uses
   `ON DELETE SET NULL` so pruning raw history never breaks the archive.
 - Schema evolution rule: any change to the normalized tables must keep
   `process_webhook_event` able to rebuild them from existing raw rows —
