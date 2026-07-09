@@ -8,6 +8,7 @@ import sentry_sdk
 from fastapi import APIRouter, FastAPI, Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
+from app.archive.router import router as archive_router
 from app.webhooks.router import router as webhooks_router
 from core.config import get_settings
 from core.logging import configure_logging, correlation_id_var, new_correlation_id
@@ -43,9 +44,12 @@ def create_app() -> FastAPI:
     async def healthz() -> dict[str, str]:
         return {"status": "ok"}
 
+    # Meta callback endpoints live at the root (infra-facing, unversioned).
+    app.include_router(webhooks_router)
+
     api_v1 = APIRouter(prefix="/api/v1")
-    api_v1.include_router(webhooks_router)
-    # Phase 2+: archive query, calling routers mount here.
+    api_v1.include_router(archive_router)
+    # Phase 3+: calling router mounts here.
     app.include_router(api_v1)
 
     return app

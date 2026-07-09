@@ -26,7 +26,9 @@ from core.logging import correlation_id_var
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/webhooks/whatsapp", tags=["webhooks"])
+# Meta callback URL — infra-facing like /healthz, so unversioned by design;
+# the /api/v1 invariant applies to OUR public API, not Meta's callback.
+router = APIRouter(prefix="/webhooks/meta", tags=["webhooks"])
 
 
 @router.get("", response_class=PlainTextResponse)
@@ -67,6 +69,7 @@ async def receive_webhook(
     event_row = WebhookEvent(
         object=str(payload.get("object", "")),
         payload=payload,
+        signature_ok=True,  # invalid signatures 403'd above, never stored
         correlation_id=correlation_id_var.get(),
     )
     session.add(event_row)
