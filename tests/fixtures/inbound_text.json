@@ -1,0 +1,35 @@
+{
+  "object": "whatsapp_business_account",
+  "entry": [
+    {
+      "id": "102290129340398",
+      "changes": [
+        {
+          "value": {
+            "messaging_product": "whatsapp",
+            "metadata": {
+              "display_phone_number": "15550029222",
+              "phone_number_id": "106540352242922"
+            },
+            "contacts": [
+              {
+                "profile": { "name": "Test Customer" },
+                "wa_id": "15550011111"
+              }
+            ],
+            "messages": [
+              {
+                "from": "15550011111",
+                "id": "wamid.HBgLMTU1NTAwMTExMTEVAgASGBQzQTBDNzY5RjA0Qzc2RTQ5RTdEAA==",
+                "timestamp": "1751871600",
+                "text": { "body": "Hello, I need help with my order" },
+                "type": "text"
+              }
+            ]
+          },
+          "field": "messages"
+        }
+      ]
+    }
+  ]
+}

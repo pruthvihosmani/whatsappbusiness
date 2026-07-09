@@ -9,7 +9,7 @@ from core.config import get_settings
 pytestmark = pytest.mark.unit
 
 VERIFY_TOKEN = "my-verify-token"
-PATH = "/api/v1/webhooks/whatsapp"
+PATH = "/webhooks/meta"
 
 
 @pytest.fixture()

@@ -16,7 +16,7 @@ from app.archive.models import (
 from app.archive.processor import process_webhook_event
 from app.events.queue import QueueRow
 from core.db import get_session_factory
-from tests.integration.whatsapp_payloads import (
+from tests.payloads import (
     CUSTOMER_NAME,
     CUSTOMER_WA_ID,
     PHONE_NUMBER_ID,
@@ -49,7 +49,7 @@ def test_text_message_normalized_and_event_emitted() -> None:
 
         conversation = session.scalars(select(Conversation)).one()
         assert conversation.phone_number_id == PHONE_NUMBER_ID
-        assert conversation.last_customer_message_at is not None
+        assert conversation.window_expires_at is not None
 
         message = session.scalars(select(Message)).one()
         assert message.direction == "inbound"

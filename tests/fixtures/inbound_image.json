@@ -1,0 +1,40 @@
+{
+  "object": "whatsapp_business_account",
+  "entry": [
+    {
+      "id": "102290129340398",
+      "changes": [
+        {
+          "value": {
+            "messaging_product": "whatsapp",
+            "metadata": {
+              "display_phone_number": "15550029222",
+              "phone_number_id": "106540352242922"
+            },
+            "contacts": [
+              {
+                "profile": { "name": "Test Customer" },
+                "wa_id": "15550011111"
+              }
+            ],
+            "messages": [
+              {
+                "from": "15550011111",
+                "id": "wamid.IMAGE-FIXTURE-1",
+                "timestamp": "1751871650",
+                "type": "image",
+                "image": {
+                  "id": "1013859600285441",
+                  "mime_type": "image/jpeg",
+                  "sha256": "8f2d0d5f9c2a41cf0e1b9b6a3f0c7c1e9d4a5b6c7d8e9f00112233445566aabb",
+                  "caption": "my receipt"
+                }
+              }
+            ]
+          },
+          "field": "messages"
+        }
+      ]
+    }
+  ]
+}

@@ -18,12 +18,12 @@ from app.worker import run_once
 from core.config import get_settings
 from core.db import get_session_factory, session_scope
 from scripts.replay_events import replay
-from tests.integration.whatsapp_payloads import status_update, text_message
+from tests.payloads import status_update, text_message
 
 pytestmark = pytest.mark.integration
 
 APP_SECRET = "integration-test-secret"
-PATH = "/api/v1/webhooks/whatsapp"
+PATH = "/webhooks/meta"
 
 
 @pytest.fixture()
@@ -52,9 +52,9 @@ def test_pipeline_ingest_worker_archive(client: TestClient) -> None:
     post_signed(client, status_update())
 
     handled = run_once(PollingQueue(get_session_factory()))
-    # 3 webhook_received + 1 message_received (dedup killed the second) +
-    # 0 for the status event (statuses emit no domain event in Phase 1)
-    assert handled == 4
+    # 3 webhook_received + 1 message_received (dedup killed the second)
+    # + 1 window_opened + 1 status_changed
+    assert handled == 6
 
     with session_scope() as session:
         assert len(session.scalars(select(Message)).all()) == 1

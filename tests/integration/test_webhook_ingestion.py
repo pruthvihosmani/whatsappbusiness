@@ -15,12 +15,12 @@ from app.events.queue import QueueRow
 from app.main import create_app
 from core.config import get_settings
 from core.db import session_scope
-from tests.integration.whatsapp_payloads import text_message
+from tests.payloads import text_message
 
 pytestmark = pytest.mark.integration
 
 APP_SECRET = "integration-test-secret"
-PATH = "/api/v1/webhooks/whatsapp"
+PATH = "/webhooks/meta"
 
 
 @pytest.fixture()
@@ -52,6 +52,7 @@ def test_valid_post_persists_raw_and_enqueues_job(client: TestClient) -> None:
         assert event.payload == payload
         assert event.object == "whatsapp_business_account"
         assert event.status == "received"
+        assert event.signature_ok is True
         assert event.correlation_id
 
         job = session.scalars(select(QueueRow)).one()

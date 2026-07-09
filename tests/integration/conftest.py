@@ -33,6 +33,9 @@ def _test_db() -> Iterator[None]:
             pass
     except OperationalError:
         pytest.skip(f"Postgres unavailable at {TEST_DATABASE_URL}")
+    # drop first: create_all never ALTERs, so a schema that predates new
+    # columns (e.g. webhook_events.signature_ok) would silently go stale
+    Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     yield
     get_settings.cache_clear()
