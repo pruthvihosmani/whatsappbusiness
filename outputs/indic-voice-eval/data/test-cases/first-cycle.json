@@ -1,0 +1,44 @@
+[
+  {
+    "id": "numbers-currency-date",
+    "title": "Appointment with amount and date",
+    "category": "Numbers and currency",
+    "prompt": "Tell Ravi that his appointment is on 15 August at 10:30 AM and the fee is Rs 500.",
+    "tags": ["number-heavy", "currency-heavy", "date-heavy", "proper-noun-heavy"]
+  },
+  {
+    "id": "healthcare-instruction",
+    "title": "Healthcare instruction",
+    "category": "Healthcare",
+    "prompt": "Explain that Meena should take one tablet after dinner for five days and call the clinic if fever continues.",
+    "tags": ["domain-specific", "proper-noun-heavy"]
+  },
+  {
+    "id": "government-service",
+    "title": "Government service update",
+    "category": "Government",
+    "prompt": "Tell the citizen that their application ID KA-2026-1782 is approved and the certificate can be collected from the district office.",
+    "tags": ["proper-noun-heavy", "code-mixed", "number-heavy"]
+  },
+  {
+    "id": "technical-code-mix",
+    "title": "Code-mixed technical terms",
+    "category": "Customer support",
+    "prompt": "Ask the user to update the app, enable location permission, and retry the payment using UPI.",
+    "tags": ["code-mixed", "technical-terms"]
+  },
+  {
+    "id": "long-readability",
+    "title": "Long sentence readability",
+    "category": "Education",
+    "prompt": "Explain in a friendly tone that students must submit the online form, upload their Aadhaar card, and check the school notice board every Friday for updates.",
+    "tags": ["long-explanation", "proper-noun-heavy"]
+  },
+  {
+    "id": "local-place-names",
+    "title": "Local place names",
+    "category": "Agriculture",
+    "prompt": "Tell farmers from Mandya, Guntur, Madurai, and Varanasi that the soil testing camp starts next Monday.",
+    "tags": ["proper-noun-heavy", "place-name-heavy", "date-heavy"]
+  }
+]

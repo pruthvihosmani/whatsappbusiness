@@ -1,0 +1,5 @@
+node_modules/
+dist/
+.env
+services/api/data/evaluation-runs.json
+data/exports/*.csv
