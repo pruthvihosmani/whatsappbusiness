@@ -14,9 +14,10 @@ Four capabilities on Meta's WhatsApp **Cloud API** (On-Premises is deprecated):
 - Reference: [[WhatsApp-Research-Report]]
 - Architecture: [[ADR-001-stack]] · [[ADR-002-raw-first-archive]] · [[ADR-003-data-lifecycle]] ·
   [[system-overview]] · [[webhook-flow]] · [[window-state-machine]]
-- API notes: [[webhooks-messages]] · [[messages-send-media]]
-- Phases: [[Phase-0]] · [[Phase-1]] (current — code + spec alignment done, Meta creds pending)
-- Boards: `Canvases/Roadmap.canvas` · `Canvases/Phase-1.canvas`
+- API notes: [[webhooks-messages]] · [[messages-send-media]] · [[verification-requests]]
+- Phases: [[Phase-0]] · [[Phase-1]] · [[Phase-2]] (current — applicant-details
+  implementation green; documentation/commit and provider gates pending)
+- Boards: `Canvases/Roadmap.canvas` · `Canvases/Phase-1.canvas` · `Canvases/Phase-2.canvas`
 
 ## Standing rules (see CLAUDE.md for full list)
 - Webhooks: 200 OK < 5s, persist raw first, process async, dedup on `wamid`,
@@ -25,4 +26,4 @@ Four capabilities on Meta's WhatsApp **Cloud API** (On-Premises is deprecated):
 - Calling requires accepted call-permission; recording requires consent capture.
 - Every core table carries `tenant_id`; all APIs under `/api/v1`.
 
-#home #dashboard #phase1
+#home #dashboard #phase2

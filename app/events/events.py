@@ -30,6 +30,9 @@ class EventType(StrEnum):
     TRANSCRIPT_READY = "transcript_ready"
     WINDOW_OPENED = "window_opened"
     WINDOW_CLOSED = "window_closed"
+    VERIFICATION_REQUEST_CREATED = "verification_request_created"
+    VERIFICATION_DETAILS_UPDATED = "verification_details_updated"
+    VERIFICATION_DETAILS_CONFIRMED = "verification_details_confirmed"
 
 
 class DomainEvent(BaseModel):

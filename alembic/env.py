@@ -10,6 +10,7 @@ from sqlalchemy import engine_from_config, pool
 # or offline SQL rendering.
 import app.archive.models  # noqa: F401
 import app.events.queue  # noqa: F401
+import app.verification.models  # noqa: F401
 from alembic import context
 from core.config import get_settings
 from core.db import Base

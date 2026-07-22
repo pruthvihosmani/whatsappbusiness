@@ -1,5 +1,34 @@
 # Changelog
 
+## 2026-07-22 — Degree-verification applicant-details workflow
+
+**What:** Added the first assigned RGUHS verification vertical slice. Migration
+`0003` introduces tenant-scoped `verification_requests` with opaque UUIDs,
+hashed idempotency keys, explicit workflow state, optimistic versions, five
+applicant fields, named constraints, and indexes, plus an append-only
+`verification_audit_events` history. New `/api/v1/verification-requests`
+routes create/replay drafts, save validated details, return a review view, and
+idempotently confirm complete details into `awaiting_degree_certificate`.
+Every mutation emits a verification lifecycle event through the transactional
+outbox and atomically stores its audit record and request correlation ID.
+Provider state remains server-owned; unknown command fields are rejected, and
+no AiSensy, DigiLocker, or eLocker success is simulated.
+
+**Why:** AiSensy needs a durable business-workflow API, not conversation
+attributes as the system of record. This establishes the audited state machine
+before adding sensitive documents and identity-provider integrations.
+
+**Gate result:** `ruff check .` clean · `mypy .` strict clean (63 files) ·
+44 unit/default + 51 PostgreSQL integration tests green · Alembic upgrade,
+downgrade, and re-upgrade pass in an isolated database. Existing Starlette/httpx
+test-client deprecation warning remains.
+
+**Human gate:** rotate the password shown in the assignment screenshot; provide
+AiSensy Project API/signed-webhook documentation, eLocker/RGUHS sandbox API
+contract, DigiLocker Requester onboarding details, and an approved applicant
+record retention/erasure policy. RAG reindex remains pending because
+`OPENAI_API_KEY` is not configured.
+
 ## 2026-07-09 — Session 2: Phase-1 spec alignment (window, media, retention, read API, MetaClient)
 
 **What:** Closed the spec gaps on top of the Phase-1 pipeline (migration
