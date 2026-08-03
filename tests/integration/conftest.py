@@ -12,6 +12,9 @@ import pytest
 from sqlalchemy.exc import OperationalError
 
 import core.db as core_db
+from app.aisensy import models as aisensy_models  # noqa: F401
+from app.archive import models as archive_models  # noqa: F401
+from app.verification import models as verification_models  # noqa: F401
 from core.config import get_settings
 from core.db import Base
 
@@ -24,6 +27,11 @@ TEST_DATABASE_URL = os.environ.get(
 @pytest.fixture(scope="session", autouse=True)
 def _test_db() -> Iterator[None]:
     os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+    # Never inherit live-provider behavior or credentials from the developer
+    # .env. Individual integration tests opt into explicit test values.
+    os.environ["BOT_AUTOREPLY_ENABLED"] = "false"
+    os.environ["META_ACCESS_TOKEN"] = ""
+    os.environ["META_APP_SECRET"] = ""
     get_settings.cache_clear()
     core_db._engine = None
     core_db._session_factory = None

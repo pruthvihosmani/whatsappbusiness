@@ -1,0 +1,25 @@
+{
+  "id": "notification-test-1",
+  "created_at": "1784716574000",
+  "topic": "message.sender.user",
+  "delivery_attempt": 1,
+  "app_id": "app-test-1",
+  "webhook_id": "webhook-test-1",
+  "project_id": "project-test-1",
+  "data": {
+    "type": "message",
+    "id": "message-test-1",
+    "project_id": "project-test-1",
+    "phone_number": "15550001111",
+    "contact_id": "contact-test-1",
+    "campaign": null,
+    "sender": "USER",
+    "message_content": {
+      "text": "Hello"
+    },
+    "message_type": "TEXT",
+    "status": "SENT",
+    "is_HSM": false,
+    "messageId": "wamid.test.user-message-1"
+  }
+}

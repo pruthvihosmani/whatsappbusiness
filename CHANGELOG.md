@@ -1,5 +1,129 @@
 # Changelog
 
+## 2026-08-03 — Live Meta webhook and interactive welcome menu
+
+**What:** Connected the Meta test WABA to the signed `/webhooks/meta`
+callback through a temporary HTTPS tunnel, confirmed a real inbound message,
+and added a queue-driven RGUHS welcome menu. The worker now answers the first
+inbound text or an explicit greeting/menu request with an official Cloud API
+interactive reply-button message for Degree Verification, Track Status, and
+Contact Support. Interactive sends use the existing 24-hour-window gate,
+archive as outbound messages, and receive normal sent/delivered status events.
+The feature is disabled by default and enabled explicitly with
+`BOT_AUTOREPLY_ENABLED=true` after live Meta configuration.
+
+**Why:** The direct Meta demo previously stopped after signed ingestion and
+archival. A real automated response is required to reproduce the opening step
+of the assigned degree-verification journey without AiSensy.
+
+**Gate result:** Meta Graph API v25.0 returned 200 for the live interactive
+send and its status advanced from sent to delivered. `ruff check .` and strict
+`mypy .` pass; 63 default/unit and 70 real-PostgreSQL integration tests pass.
+The existing Starlette/httpx TestClient deprecation warning remains.
+
+## 2026-07-22 — Complete degree-verification SDLC workflow
+
+**What:** Completed Phases 4–7 after document intake. Added a configurable
+DigiLocker Requester OAuth 2.0/OpenID client with authorization code + PKCE,
+single-use hashed state sessions, token discard, and hashed identity subject.
+Added SMTP/TLS email ownership challenges with HMAC-only code storage, ten-minute
+expiry, and five-attempt lockout. Added validated AiSensy payment-proof intake,
+explicit final confirmation, unique applicant references, safe status tracking,
+authenticated legal status transitions, and clarification-driven immutable
+degree-certificate revisions. Migration `0006` adds the supporting fields,
+constraints, identity/email/status tables, document revisions, and rollback.
+Also represented the existing message FTS expression index in model metadata,
+removing the historical Alembic drift. Added epics, sprint status, ADR-006,
+Phases 4–7, lifecycle API notes, and a full workflow canvas.
+
+**Why:** The assigned PDF continues from degree upload through DigiLocker,
+email confirmation, payment proof, submission, tracking, clarification, and
+successful verification. Each step now has an explicit server-owned state,
+optimistic version, transaction, audit record, outbox event, controlled provider
+failure, and test rather than relying on AiSensy attributes or dummy success.
+
+**Gate result:** `ruff check .` clean · strict `mypy .` clean across 87 source
+files · 59 default/unit and 69 real-PostgreSQL integration tests green. Alembic
+`0001 -> 0006 -> 0005 -> 0006` passes in an isolated database and `alembic
+check` reports no new operations. Sprint tracking validates as YAML with four
+epics and eleven stories done. The only remaining automated-test warning is the
+existing Starlette/httpx TestClient deprecation.
+
+**Live gates:** DigiLocker Requester approval and partner-issued configuration;
+SMTP account/domain configuration; a real signed AiSensy PDF/image webhook to
+approve media-ID/request correlation; an official RGUHS/eLocker API contract or
+approved human-operator process; tenant authentication/workforce SSO; encrypted
+private object storage with malware quarantine; callback access-log redaction;
+and approved applicant data retention/erasure. No Aadhaar, DigiLocker OTP,
+OAuth token, or raw email code is persisted.
+
+## 2026-07-22 — Degree-certificate intake and guarded workflow transition
+
+**What:** Added Phase 3's real AiSensy media-to-verification command. Migration
+`0005` introduces tenant-scoped `verification_documents`, extends the request
+state machine to `awaiting_identity_verification`, and admits the append-only
+`verification_document_attached` audit event. The new
+`POST /api/v1/verification-requests/{request_id}/documents/degree-certificate`
+route downloads an explicit media ID through the production AiSensy Project API
+client, accepts only nonempty PDF/JPEG/PNG up to 10 MiB, validates declared MIME
+against magic bytes, stores the content behind `Storage`, persists SHA-256 and
+safe metadata, and atomically advances the request. Exact retries are
+event-free and do not redownload; cross-request media reuse, stale versions,
+wrong states, invalid content, and missing credentials fail closed. Internal
+storage keys are never returned, and newly written bytes are removed if the
+database transaction cannot commit. Added ADR-005, the Phase-3 API/phase notes,
+and the Phase-3 canvas.
+
+**Why:** The assigned PDF places degree-certificate upload immediately after
+details confirmation. This increment makes that step durable, auditable, and
+retry-safe without pretending the undocumented inbound AiSensy file payload or
+future DigiLocker/RGUHS providers already work.
+
+**Gate result:** `ruff check .` clean · strict `mypy .` clean across 75 source
+files · 53 default/unit and 66 PostgreSQL integration tests green. Alembic
+`0001 -> 0005 -> 0004 -> 0005` passed in an isolated database. `alembic check`
+still reports only the pre-existing `ix_messages_body_fts` expression-index
+metadata drift. The existing Starlette/httpx test-client warning remains.
+
+**Human gate:** enable AiSensy PRO Project API/webhook access, configure secrets
+outside chat, capture one real signed PDF and image webhook to approve media-ID
+and request correlation, correct the Flow Builder college/Gmail and upload-order
+drift, and approve encrypted object storage, malware quarantine, access audit,
+backup, and applicant-document retention/erasure before production traffic.
+
+## 2026-07-22 — Signed AiSensy webhook and media boundary
+
+**What:** Added a provider-isolated AiSensy integration around the existing
+Flow Builder journey. `POST /webhooks/aisensy` now validates the official raw
+body HMAC (`X-AiSensy-Signature`), binds both the header and signed payload to
+the configured project, persists every authenticated delivery raw, and stages
+processing through the transactional queue. Migration `0004` adds
+tenant-scoped `aisensy_notifications`, deduplicated by notification ID; the
+worker emits one `aisensy_user_message_received` event for the first
+`message.sender.user` delivery. Normalized PII is cascade-deleted with its raw
+event by the existing retention purge. `AiSensyClient.get_media()` implements
+the official binary Get Media By ID request and fails closed without a Project
+API password. Added environment documentation, ADR-004, provider API notes,
+an official-shape fixture, and security/client/PostgreSQL integration tests.
+
+**Why:** The AiSensy conversation is already built; this repository needs a
+secure, retry-safe adapter to make it an auditable backend workflow. The
+published schema does not document the media-ID location for file messages, so
+the implementation stops at an explicit media-ID client instead of inventing
+a payload field or claiming dummy provider success.
+
+**Gate result:** `ruff check .` clean · `mypy .` strict clean (73 files) · 52
+default/unit tests and 57 PostgreSQL integration tests green. Alembic
+`0001 -> 0004 -> 0003 -> 0004` passed in an isolated database. `alembic check`
+still reports only the pre-existing `ix_messages_body_fts` expression-index
+metadata drift. The existing Starlette/httpx deprecation warning remains.
+
+**Human gate:** enable AiSensy PRO Project API + Project Webhook, configure the
+Project API password and shared secret locally, send one PDF and one JPEG/PNG
+through the inactive flow, and decide the attribute drift (`gmail_id` in the
+flow versus `college_name` in the approved backend contract). Rotate the
+credentials exposed in screenshots before live traffic.
+
 ## 2026-07-22 — Degree-verification applicant-details workflow
 
 **What:** Added the first assigned RGUHS verification vertical slice. Migration

@@ -24,6 +24,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
@@ -147,6 +148,11 @@ class Message(Base):
     __table_args__ = (
         UniqueConstraint("wamid", name="uq_messages_wamid"),
         Index("ix_messages_thread_ts", "tenant_id", "conversation_id", "timestamp"),
+        Index(
+            "ix_messages_body_fts",
+            text("to_tsvector('english', coalesce(body, ''))"),
+            postgresql_using="gin",
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)

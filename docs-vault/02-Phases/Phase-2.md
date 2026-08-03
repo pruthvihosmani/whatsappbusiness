@@ -1,6 +1,6 @@
 # Phase 2 — Degree Verification Workflow
 
-**Status:** applicant-details increment done; provider/RAG gates pending · **Date:** 2026-07-22
+**Status:** complete; document intake continues in [[Phase-3]] · **Date:** 2026-07-22
 
 ## Goal
 
@@ -34,6 +34,28 @@ certificate.
 The backend owns state. AiSensy supplies input and renders the returned state;
 clients cannot set a state directly.
 
+## Signed AiSensy adapter increment
+
+- `/webhooks/aisensy` verifies the raw body against
+  `X-AiSensy-Signature` and rejects missing configuration, bad signatures,
+  or any mismatch between the configured, header, and signed payload project
+  IDs.
+- Authenticated deliveries are persisted raw and enqueued atomically before
+  the `200` response.
+- `aisensy_notifications` (migration `0004`) normalizes the documented
+  envelope and deduplicates retries by tenant + notification ID.
+- The worker emits `aisensy_user_message_received` exactly once for
+  `message.sender.user`; the full message payload stays in Postgres instead of
+  being copied into the queue.
+- `AiSensyClient.get_media()` implements the official binary media endpoint
+  and fails closed without a Project API password.
+- Media-ID extraction is intentionally not implemented because AiSensy's
+  public schema does not document the file-message `message_content` shape.
+  One real signed media webhook is the acceptance gate.
+
+Architecture and contract: [[ADR-004-aisensy-provider-boundary]] ·
+[[aisensy-project-webhook-media]].
+
 ## Demonstration
 
 ```bash
@@ -56,36 +78,42 @@ Replace `REQUEST_ID` with the UUID returned by the first call.
 ## Gate result
 
 - `ruff check .` clean.
-- `mypy .` strict clean across 63 source files.
-- 44 unit/default tests and 51 PostgreSQL integration tests pass.
-- Alembic `0001 -> 0002 -> 0003 -> 0002 -> 0003` smoke test passes in an
+- `mypy .` strict clean across 73 source files.
+- 52 unit/default tests and 57 PostgreSQL integration tests pass.
+- Alembic `0001 -> 0002 -> 0003 -> 0004 -> 0003 -> 0004` smoke test passes in an
   isolated temporary PostgreSQL database.
-- Verification models are registered in Alembic metadata. A full `alembic check`
-  now sees the verification tables correctly; it still reports the pre-existing
+- Verification and AiSensy models are registered in Alembic metadata. A full
+  `alembic check` sees the new tables correctly; it still reports the pre-existing
   expression-index metadata drift for `ix_messages_body_fts`.
 - One existing Starlette/httpx test-client deprecation warning remains.
 
 ## Explicit live boundary
 
-This slice is a real local API and database workflow. It does **not** claim
-live AiSensy, DigiLocker, email, RGUHS, or eLocker connectivity. No provider
-response is mocked as success. The next slice begins with the degree-certificate
-media handoff after the signed AiSensy webhook/API contract is available.
+This slice is a real local API and database workflow with an implemented
+AiSensy signed-webhook boundary and Project API media client. It does **not**
+claim a successful live AiSensy media transfer, DigiLocker, email, RGUHS, or
+eLocker connection. No provider response is mocked as success. The next slice
+begins by capturing the real file-message payload after account entitlement is
+enabled.
 
 The route currently follows the repository's one-default-tenant development
-mode. It must not be internet-exposed until a signed AiSensy adapter or another
-authenticated tenant principal is added.
+mode. It must not be internet-exposed until the local webhook secret and project
+binding are configured and production ingress controls are in place.
 
 ## HUMAN TASKS
 
 1. Rotate the AiSensy password exposed in the assignment screenshot.
-2. Provide AiSensy Project API access and the signed inbound webhook contract
-   through local environment configuration, not chat.
-3. Obtain eLocker/RGUHS sandbox API documentation and credentials.
-4. Start DigiLocker Requester onboarding before identity-verification work.
-5. Approve the retention/erasure policy for applicant verification records;
+2. Enable AiSensy PRO Project API + Project Webhook access, then configure the
+   Project API password and webhook shared secret locally, not in chat.
+3. Send one PDF and one JPEG/PNG through the inactive test flow so the exact
+   signed media payload can be recorded and approved.
+4. Decide whether the flow should collect `college_name` or the backend should
+   add Gmail; the current UI and approved backend contract differ.
+5. Obtain eLocker/RGUHS sandbox API documentation and credentials.
+6. Start DigiLocker Requester onboarding before identity-verification work.
+7. Approve the retention/erasure policy for applicant verification records;
    this is a compliance decision and is not guessed in code.
-6. Set `OPENAI_API_KEY` only if vault RAG reindexing is required; reindex is
+8. Set `OPENAI_API_KEY` only if vault RAG reindexing is required; reindex is
    pending because no key is configured locally.
 
 Links: [[Phase-1]] · [[verification-requests]] · [[ADR-001-stack]]

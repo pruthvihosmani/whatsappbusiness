@@ -5,13 +5,15 @@
 		{"id":"col-done","type":"group","label":"Done","x":920,"y":0,"width":420,"height":800},
 		{"id":"card-details","type":"file","file":"02-Phases/Phase-2.md","x":490,"y":270,"width":360,"height":120},
 		{"id":"card-api","type":"file","file":"04-API-Notes/verification-requests.md","x":950,"y":190,"width":360,"height":120},
-		{"id":"card-media","type":"text","text":"**Next — Degree certificate**\nSigned AiSensy payload contract · media ingest · validation · storage","x":30,"y":60,"width":360,"height":130},
+		{"id":"card-media","type":"text","text":"**In progress — Degree certificate**\nSigned callback · retry dedup · media client green\nLive file payload mapping + storage link gated","x":490,"y":450,"width":360,"height":150},
+		{"id":"card-aisensy-api","type":"file","file":"04-API-Notes/aisensy-project-webhook-media.md","x":950,"y":350,"width":360,"height":120},
 		{"id":"card-identity","type":"text","text":"**Later — Identity and submission**\nDigiLocker Requester OAuth · email OTP · payment proof · eLocker API","x":30,"y":230,"width":360,"height":150},
 		{"id":"card-human","type":"text","text":"**Human gates**\nRotate exposed password · AiSensy Project API/webhook contract · eLocker sandbox · DigiLocker onboarding · retention decision","x":490,"y":60,"width":360,"height":170}
 	],
 	"edges": [
 		{"id":"e-details-api","fromNode":"card-details","fromSide":"bottom","toNode":"card-api","toSide":"top","label":"documents"},
-		{"id":"e-human-media","fromNode":"card-human","fromSide":"left","toNode":"card-media","toSide":"right","label":"unblocks"},
+		{"id":"e-human-media","fromNode":"card-human","fromSide":"bottom","toNode":"card-media","toSide":"top","label":"live entitlement"},
+		{"id":"e-media-api","fromNode":"card-media","fromSide":"right","toNode":"card-aisensy-api","toSide":"left","label":"documents"},
 		{"id":"e-media-identity","fromNode":"card-media","fromSide":"bottom","toNode":"card-identity","toSide":"top","label":"then"}
 	]
 }

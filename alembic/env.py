@@ -8,6 +8,7 @@ from sqlalchemy import engine_from_config, pool
 
 # Import every model module so Base.metadata is complete before autogenerate
 # or offline SQL rendering.
+import app.aisensy.models  # noqa: F401
 import app.archive.models  # noqa: F401
 import app.events.queue  # noqa: F401
 import app.verification.models  # noqa: F401

@@ -33,6 +33,19 @@ class EventType(StrEnum):
     VERIFICATION_REQUEST_CREATED = "verification_request_created"
     VERIFICATION_DETAILS_UPDATED = "verification_details_updated"
     VERIFICATION_DETAILS_CONFIRMED = "verification_details_confirmed"
+    VERIFICATION_DOCUMENT_ATTACHED = "verification_document_attached"
+    VERIFICATION_IDENTITY_STARTED = "verification_identity_started"
+    VERIFICATION_IDENTITY_VERIFIED = "verification_identity_verified"
+    VERIFICATION_EMAIL_CHALLENGE_SENT = "verification_email_challenge_sent"
+    VERIFICATION_EMAIL_VERIFIED = "verification_email_verified"
+    VERIFICATION_PAYMENT_PROOF_ATTACHED = "verification_payment_proof_attached"
+    VERIFICATION_SUBMITTED = "verification_submitted"
+    VERIFICATION_STATUS_CHANGED = "verification_status_changed"
+    VERIFICATION_CLARIFICATION_DOCUMENT_ATTACHED = (
+        "verification_clarification_document_attached"
+    )
+    AISENSY_WEBHOOK_RECEIVED = "aisensy_webhook_received"
+    AISENSY_USER_MESSAGE_RECEIVED = "aisensy_user_message_received"
 
 
 class DomainEvent(BaseModel):

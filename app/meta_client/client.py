@@ -11,9 +11,8 @@ directions. Ordering note: the HTTP send happens first, then the archive
 commit; if the commit fails we may have sent-but-not-archived, which later
 status webhooks surface as orphan wamids in message_statuses.
 
-Payload shapes follow Graph API v23.0 (`POST /{phone_number_id}/messages`,
-`GET /{media_id}`); the first live send against the real API is the
-Phase-1 human gate that validates them.
+Payload shapes follow the configured Graph API version
+(`POST /{phone_number_id}/messages`, `GET /{media_id}`).
 """
 
 from dataclasses import dataclass
@@ -143,10 +142,7 @@ class MetaClient:
                 ),
             )
 
-    # -- public API --------------------------------------------------------
-
-    def send_text(self, to: str, body: str, preview_url: bool = False) -> str:
-        """Free-form text — ONLY legal inside the 24h window (fail closed)."""
+    def _require_open_window(self, to: str) -> None:
         with self._session_factory() as session:
             expires_at = window_expiry_for(
                 session, DEFAULT_TENANT_ID, self._settings.meta_phone_number_id, to
@@ -155,6 +151,12 @@ class MetaClient:
             raise WindowClosedError(
                 f"24h window closed for {to}; use send_template() instead"
             )
+
+    # -- public API --------------------------------------------------------
+
+    def send_text(self, to: str, body: str, preview_url: bool = False) -> str:
+        """Free-form text — ONLY legal inside the 24h window (fail closed)."""
+        self._require_open_window(to)
         content = {"text": {"preview_url": preview_url, "body": body}}
         wamid = self._post_message(
             {
@@ -166,6 +168,24 @@ class MetaClient:
             }
         )
         self._archive_outbound(to, wamid, "text", body, content)
+        return wamid
+
+    def send_interactive(self, to: str, interactive: dict[str, Any]) -> str:
+        """Send an interactive object inside the 24-hour service window."""
+        self._require_open_window(to)
+        content = {"interactive": interactive}
+        body_value = interactive.get("body", {}).get("text")
+        body = str(body_value) if body_value is not None else None
+        wamid = self._post_message(
+            {
+                "messaging_product": "whatsapp",
+                "recipient_type": "individual",
+                "to": to,
+                "type": "interactive",
+                **content,
+            }
+        )
+        self._archive_outbound(to, wamid, "interactive", body, content)
         return wamid
 
     def send_template(

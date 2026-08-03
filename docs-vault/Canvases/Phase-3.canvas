@@ -1,0 +1,20 @@
+{
+	"nodes": [
+		{"id":"col-backlog","type":"group","label":"Backlog","x":0,"y":0,"width":420,"height":800},
+		{"id":"col-gates","type":"group","label":"Human / Live Gates","x":460,"y":0,"width":420,"height":800},
+		{"id":"col-done","type":"group","label":"Done","x":920,"y":0,"width":420,"height":800},
+		{"id":"card-phase","type":"file","file":"02-Phases/Phase-3.md","x":950,"y":60,"width":360,"height":120},
+		{"id":"card-api","type":"file","file":"04-API-Notes/verification-documents.md","x":950,"y":230,"width":360,"height":120},
+		{"id":"card-adr","type":"file","file":"01-Architecture/ADR-005-verification-document-lifecycle.md","x":950,"y":400,"width":360,"height":120},
+		{"id":"card-live","type":"text","text":"**Live acceptance**\nPRO Project API/webhook · secrets in manager · signed PDF + image payload · approved media-ID correlation","x":490,"y":90,"width":360,"height":170},
+		{"id":"card-storage","type":"text","text":"**Production document controls**\nEncrypted private object storage · malware quarantine · access audit · retention/erasure approval","x":490,"y":320,"width":360,"height":180},
+		{"id":"card-next","type":"text","text":"**Next phase — Identity**\nDigiLocker Requester integration · no Aadhaar/OTP persistence · consent and failure paths","x":30,"y":150,"width":360,"height":170},
+		{"id":"card-later","type":"text","text":"**Later**\nEmail verification · payment proof · RGUHS/eLocker submission · tracking · clarification replacement","x":30,"y":390,"width":360,"height":180}
+	],
+	"edges": [
+		{"id":"e-live-phase","fromNode":"card-live","fromSide":"right","toNode":"card-phase","toSide":"left","label":"activate"},
+		{"id":"e-storage-api","fromNode":"card-storage","fromSide":"right","toNode":"card-api","toSide":"left","label":"productionize"},
+		{"id":"e-phase-next","fromNode":"card-phase","fromSide":"left","toNode":"card-next","toSide":"right","label":"then"},
+		{"id":"e-next-later","fromNode":"card-next","fromSide":"bottom","toNode":"card-later","toSide":"top","label":"SDLC loop"}
+	]
+}

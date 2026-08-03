@@ -1,0 +1,19 @@
+{
+	"nodes": [
+		{"id":"details","type":"text","text":"**Applicant details**\nValidated · reviewed · confirmed","x":0,"y":150,"width":260,"height":120},
+		{"id":"degree","type":"text","text":"**Degree certificate**\nAiSensy media · PDF/JPEG/PNG","x":330,"y":150,"width":260,"height":120},
+		{"id":"identity","type":"file","file":"02-Phases/Phase-4.md","x":660,"y":60,"width":280,"height":120},
+		{"id":"email","type":"file","file":"02-Phases/Phase-5.md","x":660,"y":250,"width":280,"height":120},
+		{"id":"payment","type":"file","file":"02-Phases/Phase-6.md","x":1010,"y":150,"width":280,"height":120},
+		{"id":"status","type":"file","file":"02-Phases/Phase-7.md","x":1360,"y":150,"width":280,"height":120},
+		{"id":"gates","type":"text","text":"**Live gates**\nDigiLocker onboarding · SMTP · real AiSensy media payload · university contract · SSO · encrypted/scanned storage · retention","x":660,"y":470,"width":630,"height":180}
+	],
+	"edges": [
+		{"id":"e1","fromNode":"details","toNode":"degree","fromSide":"right","toSide":"left"},
+		{"id":"e2","fromNode":"degree","toNode":"identity","fromSide":"right","toSide":"left"},
+		{"id":"e3","fromNode":"identity","toNode":"email","fromSide":"bottom","toSide":"top"},
+		{"id":"e4","fromNode":"email","toNode":"payment","fromSide":"right","toSide":"left"},
+		{"id":"e5","fromNode":"payment","toNode":"status","fromSide":"right","toSide":"left"},
+		{"id":"e6","fromNode":"gates","toNode":"status","fromSide":"right","toSide":"bottom","label":"productionize"}
+	]
+}

@@ -1,15 +1,24 @@
-# Graph API — Send Messages & Fetch Media (Cloud API v23.0)
+# Graph API — Send Messages & Fetch Media
 
 Client: `app/meta_client/client.py` (`MetaClient`, httpx). Payload shapes
-follow Graph v23.0; the first live send is the human-gated validation.
+follow the configured Graph version. The direct Meta demo was validated live
+against Graph v25.0 on 2026-08-03.
 
 ## Send (POST `/{PHONE_NUMBER_ID}/messages`)
 
 | Kind | Legal when | Client method |
 |------|-----------|---------------|
 | Free-form text | 24h window OPEN only | `send_text(to, body)` — raises `WindowClosedError` otherwise (fail closed) |
+| Interactive reply buttons | 24h window OPEN only | `send_interactive(to, interactive)` — same fail-closed window gate |
 | Approved template | always | `send_template(to, name, language, components)` |
 
+```json
+{"messaging_product": "whatsapp", "recipient_type": "individual",
+ "to": "<wa_id>", "type": "interactive",
+ "interactive": {"type": "button", "body": {"text": "…"},
+ "action": {"buttons": [{"type": "reply",
+ "reply": {"id": "start_verification", "title": "Degree Verification"}}]}}}
+```
 ```json
 {"messaging_product": "whatsapp", "recipient_type": "individual",
  "to": "<wa_id>", "type": "text", "text": {"preview_url": false, "body": "…"}}
@@ -42,6 +51,10 @@ Gotchas:
   override to `.ogg` (`_EXTENSION_OVERRIDES` in the processor).
 - Download eagerly at ingest — replay can never re-fetch (E2EE + expiry).
 
-Links: [[webhooks-messages]] · [[ADR-003-data-lifecycle]] · [[window-state-machine]] · [[Phase-1]]
+The RGUHS welcome policy lives in `app/bot/welcome.py`. It shows the menu for
+the first inbound text and reopens it for explicit greetings (`hi`, `hello`,
+`hey`, `start`, `menu`) without trapping later form answers in a menu loop.
 
-#phase1 #meta-api #media #sending
+Links: [[webhooks-messages]] · [[ADR-003-data-lifecycle]] · [[window-state-machine]] · [[Phase-1]] · [[Phase-8]]
+
+#phase1 #phase8 #meta-api #media #sending

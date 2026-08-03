@@ -13,11 +13,17 @@ Four capabilities on Meta's WhatsApp **Cloud API** (On-Premises is deprecated):
 ## Navigation
 - Reference: [[WhatsApp-Research-Report]]
 - Architecture: [[ADR-001-stack]] · [[ADR-002-raw-first-archive]] · [[ADR-003-data-lifecycle]] ·
-  [[system-overview]] · [[webhook-flow]] · [[window-state-machine]]
-- API notes: [[webhooks-messages]] · [[messages-send-media]] · [[verification-requests]]
-- Phases: [[Phase-0]] · [[Phase-1]] · [[Phase-2]] (current — applicant-details
-  implementation green; documentation/commit and provider gates pending)
-- Boards: `Canvases/Roadmap.canvas` · `Canvases/Phase-1.canvas` · `Canvases/Phase-2.canvas`
+  [[ADR-004-aisensy-provider-boundary]] · [[ADR-005-verification-document-lifecycle]] ·
+  [[ADR-006-complete-verification-boundaries]] · [[system-overview]] · [[webhook-flow]] ·
+  [[window-state-machine]]
+- API notes: [[webhooks-messages]] · [[messages-send-media]] · [[verification-requests]] ·
+  [[verification-documents]] · [[verification-lifecycle]] · [[aisensy-project-webhook-media]]
+- Phases: [[Phase-0]] · [[Phase-1]] · [[Phase-2]] · [[Phase-3]] · [[Phase-4]] ·
+  [[Phase-5]] · [[Phase-6]] · [[Phase-7]] · [[Phase-8]] (direct Meta welcome
+  menu live on the test number; full button routing and production gates remain)
+- Boards: `Canvases/Roadmap.canvas` · `Canvases/Phase-1.canvas` ·
+  `Canvases/Phase-2.canvas` · `Canvases/Phase-3.canvas` ·
+  `Canvases/Phase-8.canvas` · `Canvases/Verification-Lifecycle.canvas`
 
 ## Standing rules (see CLAUDE.md for full list)
 - Webhooks: 200 OK < 5s, persist raw first, process async, dedup on `wamid`,
@@ -26,4 +32,4 @@ Four capabilities on Meta's WhatsApp **Cloud API** (On-Premises is deprecated):
 - Calling requires accepted call-permission; recording requires consent capture.
 - Every core table carries `tenant_id`; all APIs under `/api/v1`.
 
-#home #dashboard #phase2
+#home #dashboard #phase8

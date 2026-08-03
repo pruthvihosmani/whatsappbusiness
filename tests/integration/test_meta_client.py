@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.archive.models import DIRECTION_OUTBOUND, Message, WebhookEvent
 from app.archive.processor import process_webhook_event
+from app.bot.welcome import WELCOME_BODY, build_welcome_interactive
 from app.events.queue import QueueRow
 from app.meta_client import MetaAPIError, MetaClient, WindowClosedError
 from core.config import Settings
@@ -148,6 +149,29 @@ def test_send_template_allowed_outside_window() -> None:
         outbound = session.scalars(select(Message)).one()
         assert outbound.message_type == "template"
         assert outbound.content["template"]["name"] == "order_update"
+
+
+def test_send_interactive_inside_window_archives_outbound() -> None:
+    factory = get_session_factory()
+    with factory.begin() as session:
+        open_window(session)
+
+    handler = RecordingHandler()
+    interactive = build_welcome_interactive()
+    with make_client(handler) as client:
+        wamid = client.send_interactive(CUSTOMER_WA_ID, interactive)
+
+    assert wamid == SENT_WAMID
+    body = sent_body(handler)
+    assert body["type"] == "interactive"
+    assert body["interactive"] == interactive
+
+    with factory.begin() as session:
+        outbound = session.scalars(select(Message).where(Message.wamid == SENT_WAMID)).one()
+        assert outbound.direction == DIRECTION_OUTBOUND
+        assert outbound.message_type == "interactive"
+        assert outbound.body == WELCOME_BODY
+        assert outbound.content == {"interactive": interactive}
 
 
 def test_graph_error_raises_and_archives_nothing() -> None:

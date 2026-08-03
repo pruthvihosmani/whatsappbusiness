@@ -1,0 +1,17 @@
+{
+	"nodes": [
+		{"id":"col-backlog","type":"group","label":"Backlog","x":0,"y":0,"width":420,"height":760},
+		{"id":"col-gates","type":"group","label":"Live / Production Gates","x":460,"y":0,"width":420,"height":760},
+		{"id":"col-done","type":"group","label":"Done","x":920,"y":0,"width":420,"height":760},
+		{"id":"phase","type":"file","file":"02-Phases/Phase-8.md","x":950,"y":60,"width":360,"height":120},
+		{"id":"api","type":"file","file":"04-API-Notes/messages-send-media.md","x":950,"y":230,"width":360,"height":120},
+		{"id":"live","type":"text","text":"**Live evidence**\nSigned inbound · Graph v25 interactive 200 · sent → delivered · archived outbound","x":950,"y":400,"width":360,"height":160},
+		{"id":"actions","type":"text","text":"**Next**\nRoute three button IDs · collect applicant details · connect server-owned verification state","x":30,"y":100,"width":360,"height":170},
+		{"id":"production","type":"text","text":"**Production**\nPermanent deployment URL · system-user token · business verification · approved number · secret manager · monitoring","x":490,"y":120,"width":360,"height":190}
+	],
+	"edges": [
+		{"id":"e1","fromNode":"actions","fromSide":"right","toNode":"phase","toSide":"left","label":"extend"},
+		{"id":"e2","fromNode":"production","fromSide":"right","toNode":"live","toSide":"left","label":"productionize"},
+		{"id":"e3","fromNode":"phase","fromSide":"bottom","toNode":"api","toSide":"top","label":"documents"}
+	]
+}
