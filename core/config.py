@@ -53,6 +53,12 @@ class Settings(BaseSettings):
     # Internal university/operator status boundary
     verification_admin_token: str = ""
 
+    # Read-only verification status lookup (MyApplications UAT)
+    verification_lookup_url: str = "https://mobileapi.myapplications.io/api/verification/lookup"
+    verification_lookup_api_key: str = ""
+    verification_lookup_request_origin: str = ""
+    verification_lookup_timeout_seconds: float = 10.0
+
     # Datastore
     database_url: str = "postgresql+psycopg://whatsapp:whatsapp@localhost:5432/whatsapp_hub"
 
